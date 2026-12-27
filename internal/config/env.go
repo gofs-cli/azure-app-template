@@ -19,7 +19,3 @@ func (e Environment) Prod() bool {
 func (e Environment) Dev() bool {
 	return e == Dev
 }
-
-func (e Environment) Local() bool {
-	return e == Local
-}

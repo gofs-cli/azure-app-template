@@ -5,14 +5,17 @@ import (
 
 	"github.com/gofs-cli/azure-app-template/internal/server/assets"
 	"github.com/gofs-cli/azure-app-template/internal/server/handlers"
-	"github.com/gofs-cli/azure-app-template/internal/ui/pages/home"
-	"github.com/gofs-cli/azure-app-template/internal/ui/pages/notfound"
-	"github.com/gofs-cli/azure-app-template/internal/ui/pages/page1"
-	"github.com/gofs-cli/azure-app-template/internal/ui/pages/page2"
+	"github.com/gofs-cli/azure-app-template/internal/ui/app/pages/contacts"
+	"github.com/gofs-cli/azure-app-template/internal/ui/app/pages/home"
+	"github.com/gofs-cli/azure-app-template/internal/ui/app/pages/notfound"
 )
 
 func (s *Server) Routes() {
-	// filserver route for assets
+	// health checks, without sign-in or any other middleware
+	s.r.HandleFunc("GET /healthz", s.healthz)
+	s.r.HandleFunc("GET /readyz", s.readyz)
+
+	// file server route for assets
 	assetMux := http.NewServeMux()
 	assetMux.Handle("GET /{path...}", http.StripPrefix("/assets/", handlers.NewHashedAssets(assets.FS)))
 	s.r.Handle("GET /assets/{path...}", s.assetsMiddlewares(assetMux))
@@ -22,15 +25,12 @@ func (s *Server) Routes() {
 	routesMux.Handle("GET /{$}", home.Index())
 	routesMux.Handle("GET /", notfound.Index())
 
-	routesMux.Handle("GET /modal", home.Modal())
-
-	routesMux.Handle("GET /page1", page1.Index())
-	routesMux.Handle("GET /page2", page2.Index())
-
-	routesMux.Handle("GET /toast-success", home.Success())
-	routesMux.Handle("GET /toast-info", home.Info())
-	routesMux.Handle("GET /toast-warning", home.Warning())
-	routesMux.Handle("GET /toast-error", home.Error())
+	routesMux.Handle("GET /contacts", contacts.Index(s.contacts))
+	routesMux.Handle("GET /contacts/results", contacts.Results(s.contacts))
+	routesMux.Handle("GET /contacts/new", contacts.New())
+	routesMux.Handle("POST /contacts", contacts.Create(s.contacts))
+	routesMux.Handle("POST /contacts/{id}", contacts.Update(s.contacts))
+	routesMux.Handle("POST /contacts/{id}/delete", contacts.Delete(s.contacts))
 
 	s.r.Handle("/", s.routeMiddlewares(routesMux))
 
