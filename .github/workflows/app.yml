@@ -5,62 +5,27 @@ on:
   push:
     branches:
       - main
-    # paths:
-    #   - .github/workflows/app.yaml
-    #   - .github/workflows/build.yaml
-    #   - .github/workflows/lint.yaml
-    #   - .github/workflows/test.yaml
-    #   - "**"
     tags:
-      - app/v[0-9]+\.[0-9]+\.[0-9]+
-      - app/v[0-9]+\.[0-9]+\.[0-9]+-staging
-
+      - v[0-9]+.[0-9]+.[0-9]+
+      - v[0-9]+.[0-9]+.[0-9]+-staging
   pull_request:
     branches:
       - main
-    # paths:
-    #   - .github/workflows/app.yaml
-    #   - .github/workflows/build.yaml
-    #   - .github/workflows/lint.yaml
-    #   - .github/workflows/test.yaml
-    #   - "**"
+
+permissions:
+  contents: read
+  pull-requests: read
 
 jobs:
-  checkout:
-    name: Checkout
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout project
-        uses: actions/checkout@v4
-      - name: Install Golang
-        uses: actions/setup-go@v5
-        with:
-          go-version-file: "go.mod"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "lts/*"
-      - name: Install Node.js dependencies
-        run: npm install
-      - name: Run build script
-        run: ./scripts/build.sh
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          include-hidden-files: true
-          name: checkout-${{ github.run_id }}
-          path: ${{ github.workspace }}/
-
   build:
-    needs: checkout
     name: Build
     uses: "./.github/workflows/build.yml"
 
   lint:
-    needs: checkout
     name: Lint
     uses: "./.github/workflows/lint.yml"
+    secrets: inherit
 
   test:
-    needs: checkout
     name: Test
     uses: ./.github/workflows/test.yml

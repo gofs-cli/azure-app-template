@@ -1,15 +1,12 @@
-FROM golang:latest AS build
+FROM golang:1.27.5 AS build
 
 WORKDIR /go/src/app
-COPY . .
-
-RUN go install github.com/a-h/templ/cmd/templ@latest
-RUN templ generate
-
+COPY go.mod go.sum ./
 RUN go mod download
-RUN CGO_ENABLED=0 go build -o /go/bin/app cmd/server/main.go
+COPY . .
+RUN CGO_ENABLED=0 go build -tags cloud -trimpath -o /go/bin/app ./cmd/server
 
-FROM gcr.io/distroless/static-debian12:latest
+FROM gcr.io/distroless/static-debian12:nonroot
 
 COPY --from=build /go/bin/app /
 EXPOSE 8080

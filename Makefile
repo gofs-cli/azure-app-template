@@ -2,26 +2,58 @@ $(shell cp -n .env.example .env)
 include .env
 export
 
+# Development tools, pinned. They run with `go run pkg@version`, which keeps
+# go.mod free of tool dependencies. To use Go's tool directive instead, run
+# `go get -tool <pkg>@<version>` and replace `go run $(X)` with `go tool x`.
+SQLC        := github.com/sqlc-dev/sqlc/cmd/sqlc@latest
+WGO         := github.com/bokwoon95/wgo@latest
+STATICCHECK := honnef.co/go/tools/cmd/staticcheck@latest
+GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@latest
+
 run: dbup
-	@go tool air
+	@go run $(WGO) -file=.go -file=.gohtml -file=.css -file=.js -file=.sql go run ./cmd/server
 .PHONY: run
 
-lint:
-	@golangci-lint run
-.PHONY: lint
-
 build:
-	@go build cmd/server/main.go
+	@go build -o ./tmp/server ./cmd/server
 .PHONY: build
 
+# The build that runs in Azure. It has no local mode: ENV=local is ignored.
+build-cloud:
+	@go build -tags cloud -o ./tmp/server-cloud ./cmd/server
+.PHONY: build-cloud
+
+# Container image of the cloud build.
+image:
+	@docker build -t app .
+.PHONY: image
+
 test:
-	@go test -v ./...
+	@go test ./cmd/... ./internal/...
+	@go test -tags cloud ./cmd/... ./internal/...
 .PHONY: test
+
+lint:
+	@go vet ./cmd/... ./internal/...
+	@go vet -tags cloud ./cmd/... ./internal/...
+	@go run $(STATICCHECK) ./cmd/... ./internal/...
+	@go run $(STATICCHECK) -tags cloud ./cmd/... ./internal/...
+	@go run $(GOVULNCHECK) ./cmd/... ./internal/...
+.PHONY: lint
+
+fmt:
+	@gofmt -l -w cmd internal
+.PHONY: fmt
+
+# Runs sqlc for every package with a queries.sql (see sqlc.yaml).
+generate:
+	@go run $(SQLC) generate
+.PHONY: generate
 
 dbup:
 	@if [ -n "$$DSN" ]; then \
 		docker compose -f docker/docker-compose.yml up -d postgres; \
-    fi
+	fi
 .PHONY: dbup
 
 dbdown:
@@ -29,9 +61,5 @@ dbdown:
 .PHONY: dbdown
 
 gendata: dbdown dbup
-	@go test -v -tags=gendata -count=1 ./...
+	@go test -v -tags=gendata -count=1 ./internal/...
 .PHONY: gendata
-
-codegen:
-	@go generate ./...
-.PHONY: gencode
